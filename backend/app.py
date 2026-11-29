@@ -660,9 +660,30 @@ def update_ingredient(ingredient_id):
     ingredient = Ingredient.query.get_or_404(ingredient_id)
     data = request.get_json() or {}
 
-    for field in ["name", "unit", "stock_quantity", "reorder_level"]:
+    if "name" in data:
+        name = str(data["name"] or "").strip()
+        if not name or len(name) > 100:
+            return jsonify({"error": "Ingredient name is required (maximum 100 characters)"}), 400
+        duplicate = Ingredient.query.filter(
+            db.func.lower(Ingredient.name) == name.lower(), Ingredient.id != ingredient.id
+        ).first()
+        if duplicate:
+            return jsonify({"error": "An ingredient with this name already exists"}), 409
+        ingredient.name = name
+    if "unit" in data:
+        unit = str(data["unit"] or "").strip()
+        if not unit or len(unit) > 20:
+            return jsonify({"error": "Enter a valid unit"}), 400
+        ingredient.unit = unit
+    for field in ("stock_quantity", "reorder_level"):
         if field in data:
-            setattr(ingredient, field, data[field])
+            try:
+                value = float(data[field])
+            except (TypeError, ValueError):
+                return jsonify({"error": field.replace("_", " ").title() + " must be a number"}), 400
+            if value < 0:
+                return jsonify({"error": field.replace("_", " ").title() + " cannot be negative"}), 400
+            setattr(ingredient, field, value)
 
     db.session.commit()
     return jsonify(ingredient.to_dict())
@@ -730,7 +751,13 @@ def open_shift():
         return jsonify({"error": "A shift is already open"}), 400
 
     data = request.get_json() or {}
-    shift = Shift(opening_float=float(data.get("opening_float", 0)), status="open")
+    try:
+        opening_float = float(data.get("opening_float", 0))
+    except (TypeError, ValueError):
+        return jsonify({"error": "Opening float must be a valid amount"}), 400
+    if opening_float < 0:
+        return jsonify({"error": "Opening float cannot be negative"}), 400
+    shift = Shift(opening_float=opening_float, status="open")
     db.session.add(shift)
     db.session.commit()
     return jsonify(shift.to_dict()), 201
@@ -744,7 +771,12 @@ def close_shift(shift_id):
         return jsonify({"error": "Shift is already closed"}), 400
 
     data = request.get_json() or {}
-    counted_cash = float(data.get("counted_cash", 0))
+    try:
+        counted_cash = float(data.get("counted_cash", 0))
+    except (TypeError, ValueError):
+        return jsonify({"error": "Counted cash must be a valid amount"}), 400
+    if counted_cash < 0:
+        return jsonify({"error": "Counted cash cannot be negative"}), 400
 
     orders_since = Order.query.filter(
         Order.created_at >= shift.opened_at, Order.status != "cancelled"
