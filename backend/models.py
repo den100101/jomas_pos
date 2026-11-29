@@ -64,6 +64,7 @@ class Product(db.Model):
     name = db.Column(db.String(100), nullable=False)
     price = db.Column(db.Float, nullable=False)
     category_id = db.Column(db.Integer, db.ForeignKey("categories.id"), nullable=False)
+    is_active = db.Column(db.Boolean, nullable=False, default=True)
 
     ingredients = db.relationship(
         "ProductIngredient", backref="product", lazy=True, cascade="all, delete-orphan"
@@ -75,6 +76,7 @@ class Product(db.Model):
             "name": self.name,
             "price": self.price,
             "category_id": self.category_id,
+            "is_active": self.is_active,
         }
 
 
@@ -226,6 +228,31 @@ class Shift(db.Model):
             "variance": self.variance,
             "notes": self.notes,
             "status": self.status,
+        }
+
+
+class EmployeeSchedule(db.Model):
+    __tablename__ = "employee_schedules"
+
+    id = db.Column(db.Integer, primary_key=True)
+    employee_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+    work_date = db.Column(db.Date, nullable=False)
+    start_time = db.Column(db.String(5), nullable=False)
+    end_time = db.Column(db.String(5), nullable=False)
+    notes = db.Column(db.String(255), nullable=True)
+    created_at = db.Column(db.DateTime, server_default=db.func.now())
+    employee = db.relationship("User")
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "employee_id": self.employee_id,
+            "employee_name": self.employee.name if self.employee else "",
+            "employee_role": self.employee.role if self.employee else "",
+            "work_date": self.work_date.isoformat(),
+            "start_time": self.start_time,
+            "end_time": self.end_time,
+            "notes": self.notes,
         }
 
 
