@@ -9,9 +9,31 @@ function Shift() {
   const [closeNotes, setCloseNotes] = useState("");
   const [closing, setClosing] = useState(false);
   const [lastClosed, setLastClosed] = useState(null);
+  const [employees, setEmployees] = useState([]);
+  const [schedules, setSchedules] = useState([]);
+  const [scheduleForm, setScheduleForm] = useState({ employee_id: "", work_date: "", start_time: "09:00", end_time: "17:00", notes: "" });
+  const [scheduleMessage, setScheduleMessage] = useState("");
 
   const loadCurrent = () => {
     api.get("/shifts/current").then((res) => setCurrent(res.data));
+  };
+
+  const loadSchedules = () => api.get("/employee-schedules").then((res) => setSchedules(res.data));
+
+  const handleAddSchedule = async (e) => {
+    e.preventDefault();
+    try {
+      await api.post("/employee-schedules", scheduleForm);
+      loadSchedules();
+      setScheduleMessage("Employee shift scheduled.");
+    } catch (err) {
+      setScheduleMessage(err.response?.data?.error || "Could not save employee schedule.");
+    }
+  };
+
+  const handleDeleteSchedule = async (id) => {
+    try { await api.delete("/employee-schedules/" + id); loadSchedules(); }
+    catch (err) { setScheduleMessage(err.response?.data?.error || "Could not remove schedule."); }
   };
 
   const loadHistory = () => {
@@ -21,6 +43,8 @@ function Shift() {
   useEffect(() => {
     loadCurrent();
     loadHistory();
+    api.get("/employees").then((res) => setEmployees(res.data));
+    loadSchedules();
     const interval = setInterval(loadCurrent, 15000);
     return () => clearInterval(interval);
   }, []);
@@ -161,7 +185,32 @@ function Shift() {
         </>
       )}
 
-      <h3 className="shift-history-title">Shift History</h3>
+      <section className="shift-card" style={{ marginTop: 28 }}>
+        <h2>Employee Work Schedule</h2>
+        <p className="shift-hint">Plan cashier and kitchen staff shifts. Overlapping shifts for the same employee are blocked.</p>
+        {scheduleMessage && <p role="status">{scheduleMessage}</p>}
+        <form onSubmit={handleAddSchedule} className="shift-form">
+          <label>Employee</label>
+          <select required value={scheduleForm.employee_id} onChange={(e) => setScheduleForm({ ...scheduleForm, employee_id: e.target.value })}>
+            <option value="">Select employee</option>
+            {employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.name} ({employee.role})</option>)}
+          </select>
+          <label>Work Date</label>
+          <input required type="date" min={new Date().toISOString().slice(0, 10)} value={scheduleForm.work_date} onChange={(e) => setScheduleForm({ ...scheduleForm, work_date: e.target.value })} />
+          <label>Start Time</label>
+          <input required type="time" value={scheduleForm.start_time} onChange={(e) => setScheduleForm({ ...scheduleForm, start_time: e.target.value })} />
+          <label>End Time</label>
+          <input required type="time" value={scheduleForm.end_time} onChange={(e) => setScheduleForm({ ...scheduleForm, end_time: e.target.value })} />
+          <label>Notes (optional)</label>
+          <input maxLength="255" value={scheduleForm.notes} onChange={(e) => setScheduleForm({ ...scheduleForm, notes: e.target.value })} />
+          <button type="submit" className="complete-btn">Add Employee Shift</button>
+        </form>
+        <table className="reports-table"><thead><tr><th>Date</th><th>Employee</th><th>Role</th><th>Time</th><th>Notes</th><th>Action</th></tr></thead>
+          <tbody>{schedules.map((s) => <tr key={s.id}><td>{s.work_date}</td><td>{s.employee_name}</td><td>{s.employee_role}</td><td>{s.start_time}–{s.end_time}</td><td>{s.notes || "—"}</td><td><button type="button" onClick={() => handleDeleteSchedule(s.id)}>Remove</button></td></tr>)}
+          {!schedules.length && <tr><td colSpan="6" className="empty-state">No employee shifts scheduled yet.</td></tr>}</tbody></table>
+      </section>
+
+      <h3 className="shift-history-title">Cash Drawer Shift History</h3>
       <table className="reports-table">
         <thead>
           <tr>

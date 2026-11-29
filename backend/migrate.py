@@ -22,6 +22,15 @@ NEW_COLUMNS = {
 }
 
 with app.app_context():
+    db.create_all()
+    inspector = inspect(db.engine)
+    product_columns = {col["name"] for col in inspector.get_columns("products")}
+    if "is_active" not in product_columns:
+        db.session.execute(text("ALTER TABLE products ADD COLUMN is_active BOOLEAN NOT NULL DEFAULT TRUE"))
+        print("Added products.is_active")
+    else:
+        print("products.is_active already exists - skipped")
+
     inspector = inspect(db.engine)
     for table, columns in NEW_COLUMNS.items():
         existing = {col["name"] for col in inspector.get_columns(table)}

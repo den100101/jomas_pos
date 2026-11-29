@@ -22,6 +22,7 @@ from models import (
     STORE_UTC_OFFSET,
     Category,
     Ingredient,
+    EmployeeSchedule,
     Order,
     OrderItem,
     Product,
@@ -108,6 +109,8 @@ def get_categories():
 def get_products():
     slug = request.args.get("category")
     query = Product.query
+    if request.args.get("include_inactive") != "true" or get_jwt().get("role") != "admin":
+        query = query.filter_by(is_active=True)
 
     if slug:
         category = Category.query.filter_by(slug=slug).first()
@@ -174,8 +177,13 @@ def create_order():
             }
         except (KeyError, TypeError, ValueError):
             return jsonify({"error": "Each cart item needs id, name, price and quantity"}), 400
-        if line["quantity"] < 1 or line["price"] < 0:
-            return jsonify({"error": "Quantity must be at least 1 and price cannot be negative"}), 400
+        if line["quantity"] < 1 or line["quantity"] > 999 or line["price"] < 0:
+            return jsonify({"error": "Quantity must be 1–999 and price cannot be negative"}), 400
+        product = Product.query.filter_by(id=line["id"], is_active=True).first()
+        if not product:
+            return jsonify({"error": "One of the selected menu items is no longer available"}), 400
+        line["name"] = product.name
+        line["price"] = float(product.price)
         clean_items.append(line)
 
     subtotal = round(sum(i["price"] * i["quantity"] for i in clean_items), 2)
@@ -187,6 +195,8 @@ def create_order():
             cash_tendered = float(cash_tendered)
         except (TypeError, ValueError):
             return jsonify({"error": "Cash tendered must be a number"}), 400
+        if cash_tendered < total:
+            return jsonify({"error": "Cash tendered must cover the order total"}), 400
         change = round(cash_tendered - total, 2)
 
     order = Order(
@@ -628,12 +638,17 @@ def low_stock():
 @roles_required("admin")
 def create_ingredient():
     data = request.get_json() or {}
-    ingredient = Ingredient(
-        name=data.get("name"),
-        unit=data.get("unit", "pcs"),
-        stock_quantity=data.get("stock_quantity", 0),
-        reorder_level=data.get("reorder_level", LOW_STOCK_MINIMUM),
-    )
+    name = str(data.get("name") or "").strip()
+    try:
+        stock = float(data.get("stock_quantity", 0))
+        reorder = float(data.get("reorder_level", LOW_STOCK_MINIMUM))
+    except (TypeError, ValueError):
+        return jsonify({"error": "Stock and reorder level must be valid numbers"}), 400
+    if not name or len(name) > 100 or stock < 0 or reorder < 0:
+        return jsonify({"error": "Enter a name and non-negative stock values"}), 400
+    if Ingredient.query.filter(db.func.lower(Ingredient.name) == name.lower()).first():
+        return jsonify({"error": "An ingredient with this name already exists"}), 409
+    ingredient = Ingredient(name=name, unit=data.get("unit", "pcs"), stock_quantity=stock, reorder_level=reorder)
     db.session.add(ingredient)
     db.session.commit()
     return jsonify(ingredient.to_dict()), 201
@@ -645,9 +660,30 @@ def update_ingredient(ingredient_id):
     ingredient = Ingredient.query.get_or_404(ingredient_id)
     data = request.get_json() or {}
 
-    for field in ["name", "unit", "stock_quantity", "reorder_level"]:
+    if "name" in data:
+        name = str(data["name"] or "").strip()
+        if not name or len(name) > 100:
+            return jsonify({"error": "Ingredient name is required (maximum 100 characters)"}), 400
+        duplicate = Ingredient.query.filter(
+            db.func.lower(Ingredient.name) == name.lower(), Ingredient.id != ingredient.id
+        ).first()
+        if duplicate:
+            return jsonify({"error": "An ingredient with this name already exists"}), 409
+        ingredient.name = name
+    if "unit" in data:
+        unit = str(data["unit"] or "").strip()
+        if not unit or len(unit) > 20:
+            return jsonify({"error": "Enter a valid unit"}), 400
+        ingredient.unit = unit
+    for field in ("stock_quantity", "reorder_level"):
         if field in data:
-            setattr(ingredient, field, data[field])
+            try:
+                value = float(data[field])
+            except (TypeError, ValueError):
+                return jsonify({"error": field.replace("_", " ").title() + " must be a number"}), 400
+            if value < 0:
+                return jsonify({"error": field.replace("_", " ").title() + " cannot be negative"}), 400
+            setattr(ingredient, field, value)
 
     db.session.commit()
     return jsonify(ingredient.to_dict())
@@ -658,7 +694,12 @@ def update_ingredient(ingredient_id):
 def restock_ingredient(ingredient_id):
     ingredient = Ingredient.query.get_or_404(ingredient_id)
     data = request.get_json() or {}
-    amount = float(data.get("amount", 0))
+    try:
+        amount = float(data.get("amount", 0))
+    except (TypeError, ValueError):
+        return jsonify({"error": "Restock amount must be a valid number"}), 400
+    if amount <= 0:
+        return jsonify({"error": "Restock amount must be greater than zero"}), 400
 
     ingredient.stock_quantity += amount
     db.session.commit()
@@ -710,7 +751,13 @@ def open_shift():
         return jsonify({"error": "A shift is already open"}), 400
 
     data = request.get_json() or {}
-    shift = Shift(opening_float=float(data.get("opening_float", 0)), status="open")
+    try:
+        opening_float = float(data.get("opening_float", 0))
+    except (TypeError, ValueError):
+        return jsonify({"error": "Opening float must be a valid amount"}), 400
+    if opening_float < 0:
+        return jsonify({"error": "Opening float cannot be negative"}), 400
+    shift = Shift(opening_float=opening_float, status="open")
     db.session.add(shift)
     db.session.commit()
     return jsonify(shift.to_dict()), 201
@@ -724,7 +771,12 @@ def close_shift(shift_id):
         return jsonify({"error": "Shift is already closed"}), 400
 
     data = request.get_json() or {}
-    counted_cash = float(data.get("counted_cash", 0))
+    try:
+        counted_cash = float(data.get("counted_cash", 0))
+    except (TypeError, ValueError):
+        return jsonify({"error": "Counted cash must be a valid amount"}), 400
+    if counted_cash < 0:
+        return jsonify({"error": "Counted cash cannot be negative"}), 400
 
     orders_since = Order.query.filter(
         Order.created_at >= shift.opened_at, Order.status != "cancelled"
@@ -772,6 +824,132 @@ def update_settings():
 
     db.session.commit()
     return jsonify(settings.to_dict())
+
+
+# ================= Dynamic menu management (admin only) =================
+
+@app.route("/api/categories", methods=["POST"])
+@roles_required("admin")
+def create_category():
+    data = request.get_json() or {}
+    name = str(data.get("name") or "").strip()
+    if not name or len(name) > 50:
+        return jsonify({"error": "Category name is required (maximum 50 characters)"}), 400
+    if Category.query.filter(db.func.lower(Category.name) == name.lower()).first():
+        return jsonify({"error": "A category with this name already exists"}), 409
+    slug = "-".join(name.lower().split())
+    base, suffix = slug, 2
+    while Category.query.filter_by(slug=slug).first():
+        slug = f"{base}-{suffix}"
+        suffix += 1
+    category = Category(name=name, slug=slug)
+    db.session.add(category)
+    db.session.commit()
+    return jsonify(category.to_dict()), 201
+
+
+@app.route("/api/products", methods=["POST"])
+@roles_required("admin")
+def create_product():
+    data = request.get_json() or {}
+    name = str(data.get("name") or "").strip()
+    try:
+        price = float(data.get("price"))
+        category_id = int(data.get("category_id"))
+    except (TypeError, ValueError):
+        return jsonify({"error": "Enter a valid price and category"}), 400
+    if not name or len(name) > 100 or price <= 0:
+        return jsonify({"error": "Product name is required and price must be greater than zero"}), 400
+    if not Category.query.get(category_id):
+        return jsonify({"error": "Choose a valid category"}), 400
+    if Product.query.filter(db.func.lower(Product.name) == name.lower(), Product.category_id == category_id).first():
+        return jsonify({"error": "This product already exists in the selected category"}), 409
+    product = Product(name=name, price=price, category_id=category_id, is_active=True)
+    db.session.add(product)
+    db.session.commit()
+    return jsonify(product.to_dict()), 201
+
+
+@app.route("/api/products/<int:product_id>", methods=["PATCH"])
+@roles_required("admin")
+def update_product(product_id):
+    product = Product.query.get_or_404(product_id)
+    data = request.get_json() or {}
+    if "name" in data:
+        name = str(data["name"] or "").strip()
+        if not name or len(name) > 100:
+            return jsonify({"error": "Product name is required (maximum 100 characters)"}), 400
+        product.name = name
+    if "price" in data:
+        try:
+            price = float(data["price"])
+        except (TypeError, ValueError):
+            return jsonify({"error": "Price must be a valid number"}), 400
+        if price <= 0:
+            return jsonify({"error": "Price must be greater than zero"}), 400
+        product.price = price
+    if "category_id" in data:
+        category = Category.query.get(data["category_id"])
+        if not category:
+            return jsonify({"error": "Choose a valid category"}), 400
+        product.category_id = category.id
+    if "is_active" in data:
+        product.is_active = bool(data["is_active"])
+    db.session.commit()
+    return jsonify(product.to_dict())
+
+
+# ================= Employee schedules (admin only) =================
+
+@app.route("/api/employees", methods=["GET"])
+@roles_required("admin")
+def list_employees():
+    employees = User.query.filter(User.role.in_(["cashier", "kitchen"]), User.is_active.is_(True)).order_by(User.name).all()
+    return jsonify([{"id": u.id, "name": u.name, "role": u.role} for u in employees])
+
+
+@app.route("/api/employee-schedules", methods=["GET"])
+@roles_required("admin")
+def list_employee_schedules():
+    schedules = EmployeeSchedule.query.order_by(EmployeeSchedule.work_date.desc(), EmployeeSchedule.start_time).limit(250).all()
+    return jsonify([s.to_dict() for s in schedules])
+
+
+@app.route("/api/employee-schedules", methods=["POST"])
+@roles_required("admin")
+def create_employee_schedule():
+    data = request.get_json() or {}
+    try:
+        employee_id = int(data.get("employee_id"))
+        work_date = datetime.strptime(str(data.get("work_date") or ""), "%Y-%m-%d").date()
+        start_time = str(data.get("start_time") or "")
+        end_time = str(data.get("end_time") or "")
+        start = datetime.strptime(start_time, "%H:%M")
+        end = datetime.strptime(end_time, "%H:%M")
+    except (TypeError, ValueError):
+        return jsonify({"error": "Choose an employee, date, and valid start/end times"}), 400
+    employee = User.query.filter_by(id=employee_id, is_active=True).first()
+    if not employee or employee.role not in ("cashier", "kitchen"):
+        return jsonify({"error": "Choose an active cashier or kitchen employee"}), 400
+    if end <= start:
+        return jsonify({"error": "End time must be later than start time"}), 400
+    overlaps = EmployeeSchedule.query.filter_by(employee_id=employee_id, work_date=work_date).all()
+    for existing in overlaps:
+        if start_time < existing.end_time and end_time > existing.start_time:
+            return jsonify({"error": "This employee already has an overlapping shift on that date"}), 409
+    schedule = EmployeeSchedule(employee_id=employee_id, work_date=work_date, start_time=start_time, end_time=end_time, notes=str(data.get("notes") or "").strip()[:255] or None)
+    db.session.add(schedule)
+    db.session.commit()
+    return jsonify(schedule.to_dict()), 201
+
+
+@app.route("/api/employee-schedules/<int:schedule_id>", methods=["DELETE"])
+@roles_required("admin")
+def delete_employee_schedule(schedule_id):
+    schedule = EmployeeSchedule.query.get_or_404(schedule_id)
+    db.session.delete(schedule)
+    db.session.commit()
+    return jsonify({"success": True})
 
 
 if __name__ == "__main__":

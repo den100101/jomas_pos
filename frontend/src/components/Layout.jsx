@@ -11,6 +11,7 @@ const NAV_ITEMS = [
   { page: "orders", label: "Orders" },
   { page: "kitchen", label: "Kitchen" },
   { page: "inventory", label: "Inventory" },
+  { page: "menu", label: "Menu" },
   { page: "reports", label: "Dashboard" },
   { page: "shift", label: "Shift" },
   { page: "settings", label: "Settings" },

@@ -9,6 +9,7 @@ import Orders from "./pages/Orders";
 import Receipt from "./pages/Receipt";
 import Kitchen from "./pages/Kitchen";
 import Inventory from "./pages/Inventory";
+import Menu from "./pages/Menu";
 import Reports from "./pages/Reports";
 import Shift from "./pages/Shift";
 import Settings from "./pages/Settings";
@@ -47,6 +48,7 @@ function App() {
           <Route path="/receipt/:orderId" element={guard("receipt", <Receipt />)} />
           <Route path="/kitchen" element={guard("kitchen", <Kitchen />)} />
           <Route path="/inventory" element={guard("inventory", <Inventory />)} />
+          <Route path="/menu" element={guard("menu", <Menu />)} />
           <Route path="/reports" element={guard("reports", <Reports />)} />
           <Route path="/shift" element={guard("shift", <Shift />)} />
           <Route path="/settings" element={guard("settings", <Settings />)} />
