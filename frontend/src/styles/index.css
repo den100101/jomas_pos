@@ -1226,3 +1226,171 @@ input {
     display: none;
   }
 }
+
+
+/* ---------- Menu management and employee schedule actions ---------- */
+.menu-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 8px 14px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  transition: background-color 0.18s ease, border-color 0.18s ease,
+    color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+}
+
+.menu-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 7px rgba(43, 43, 43, 0.12);
+}
+
+.menu-btn:active:not(:disabled) {
+  transform: translateY(0);
+  box-shadow: none;
+}
+
+.menu-btn:focus-visible,
+.inventory-page .complete-btn:focus-visible,
+.schedule-submit-btn:focus-visible {
+  outline: 3px solid rgba(224, 123, 40, 0.28);
+  outline-offset: 2px;
+}
+
+.menu-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.menu-btn-primary {
+  background: var(--orange);
+  border-color: var(--orange);
+  color: #fff;
+}
+
+.menu-btn-primary:hover:not(:disabled),
+.inventory-page .complete-btn:hover:not(:disabled),
+.schedule-submit-btn:hover:not(:disabled) {
+  background: var(--orange-dark);
+  border-color: var(--orange-dark);
+}
+
+.menu-btn-secondary {
+  background: #fff;
+  border-color: var(--border);
+  color: var(--text-dark);
+}
+
+.menu-btn-secondary:hover:not(:disabled) {
+  background: var(--cream);
+  border-color: #e8c8a8;
+  color: var(--orange-dark);
+}
+
+.menu-btn-danger {
+  background: #fff1ef;
+  border-color: #f3cbc6;
+  color: #b8322b;
+}
+
+.menu-btn-danger:hover:not(:disabled) {
+  background: #d64545;
+  border-color: #d64545;
+  color: #fff;
+}
+
+.menu-btn-success {
+  background: #e9f7ee;
+  border-color: #c5e8d1;
+  color: #247a45;
+}
+
+.menu-btn-success:hover:not(:disabled) {
+  background: var(--success);
+  border-color: var(--success);
+  color: #fff;
+}
+
+.inventory-page .new-ingredient-form .form-row {
+  align-items: center;
+}
+
+.inventory-page .new-ingredient-form .form-row > input,
+.inventory-page .new-ingredient-form .form-row > select {
+  min-height: 38px;
+}
+
+.inventory-page .new-ingredient-form .form-row > button {
+  min-height: 38px;
+  padding: 9px 18px;
+}
+
+.inventory-page .new-ingredient-form .complete-btn {
+  min-height: 38px;
+  padding: 9px 18px;
+}
+
+.inventory-page .reports-table td {
+  vertical-align: middle;
+}
+
+.menu-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.shift-card .shift-form select {
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--text-dark);
+  font: inherit;
+  font-size: 13px;
+}
+
+.shift-card .shift-form select:focus,
+.shift-card .shift-form input:focus,
+.shift-card .shift-form textarea:focus,
+.inventory-page .form-row input:focus,
+.inventory-page .form-row select:focus {
+  outline: none;
+  border-color: var(--orange);
+  box-shadow: 0 0 0 3px rgba(224, 123, 40, 0.12);
+}
+
+.shift-card .reports-table td {
+  vertical-align: middle;
+}
+
+.schedule-submit-btn {
+  min-height: 40px;
+}
+
+@media (max-width: 640px) {
+  .inventory-page .new-ingredient-form .form-row > input,
+  .inventory-page .new-ingredient-form .form-row > select,
+  .inventory-page .new-ingredient-form .form-row > button {
+    width: 100%;
+  }
+
+  .menu-actions {
+    min-width: 150px;
+  }
+
+  .menu-actions .menu-btn {
+    flex: 1 1 auto;
+  }
+
+  .shift-card {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+}
