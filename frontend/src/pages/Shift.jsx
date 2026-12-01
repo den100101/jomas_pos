@@ -203,10 +203,10 @@ function Shift() {
           <input required type="time" value={scheduleForm.end_time} onChange={(e) => setScheduleForm({ ...scheduleForm, end_time: e.target.value })} />
           <label>Notes (optional)</label>
           <input maxLength="255" value={scheduleForm.notes} onChange={(e) => setScheduleForm({ ...scheduleForm, notes: e.target.value })} />
-          <button type="submit" className="complete-btn">Add Employee Shift</button>
+          <button type="submit" className="complete-btn schedule-submit-btn">Add Employee Shift</button>
         </form>
         <table className="reports-table"><thead><tr><th>Date</th><th>Employee</th><th>Role</th><th>Time</th><th>Notes</th><th>Action</th></tr></thead>
-          <tbody>{schedules.map((s) => <tr key={s.id}><td>{s.work_date}</td><td>{s.employee_name}</td><td>{s.employee_role}</td><td>{s.start_time}–{s.end_time}</td><td>{s.notes || "—"}</td><td><button type="button" onClick={() => handleDeleteSchedule(s.id)}>Remove</button></td></tr>)}
+          <tbody>{schedules.map((s) => <tr key={s.id}><td>{s.work_date}</td><td>{s.employee_name}</td><td>{s.employee_role}</td><td>{s.start_time}–{s.end_time}</td><td>{s.notes || "—"}</td><td><button className="menu-btn menu-btn-danger" type="button" onClick={() => handleDeleteSchedule(s.id)}>Remove</button></td></tr>)}
           {!schedules.length && <tr><td colSpan="6" className="empty-state">No employee shifts scheduled yet.</td></tr>}</tbody></table>
       </section>
 
