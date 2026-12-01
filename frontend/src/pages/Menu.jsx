@@ -83,14 +83,14 @@ function Menu() {
             {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
           <button className="complete-btn" type="submit">{editing ? "Save Changes" : "Add Product"}</button>
-          {editing && <button type="button" onClick={() => { setEditing(null); setForm(emptyProduct); }}>Cancel</button>}
+          {editing && <button className="menu-btn menu-btn-secondary" type="button" onClick={() => { setEditing(null); setForm(emptyProduct); }}>Cancel</button>}
         </div>
       </form>
       <form className="new-ingredient-form" onSubmit={addCategory}>
         <h3>Add Category</h3>
         <div className="form-row">
           <input required maxLength="50" placeholder="Category name" value={categoryName} onChange={(e) => setCategoryName(e.target.value)} />
-          <button type="submit">Add Category</button>
+          <button className="menu-btn menu-btn-primary" type="submit">Add Category</button>
         </div>
       </form>
       <label style={{ display: "inline-flex", gap: 8, margin: "18px 0" }}>
@@ -104,8 +104,8 @@ function Menu() {
             <tr key={p.id}>
               <td>{p.name}</td><td>{categories.find((c) => c.id === p.category_id)?.name || "—"}</td>
               <td>₱{Number(p.price).toFixed(2)}</td><td>{p.is_active ? "Active" : "Inactive"}</td>
-              <td><button type="button" onClick={() => editProduct(p)}>Edit</button>{" "}
-                <button type="button" onClick={() => toggleActive(p)}>{p.is_active ? "Deactivate" : "Activate"}</button></td>
+              <td className="menu-actions"><button className="menu-btn menu-btn-secondary" type="button" onClick={() => editProduct(p)}>Edit</button>{" "}
+                <button className={`menu-btn ${p.is_active ? "menu-btn-danger" : "menu-btn-success"}`} type="button" onClick={() => toggleActive(p)}>{p.is_active ? "Deactivate" : "Activate"}</button></td>
             </tr>
           ))}
           {!products.length && <tr><td colSpan="5" className="empty-state">No menu items found.</td></tr>}
